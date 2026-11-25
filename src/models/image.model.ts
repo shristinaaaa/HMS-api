@@ -14,7 +14,7 @@ const imageschema=new mongoose.Schema<IImage>(
     },
     },
     {
-        _id:false,//image's public ID for image hosting services such as Cloudinary.
+        _id:false,//By default, Mongoose automatically generates a unique _id for every document and subdocument,tellai false garya
     }
     
 );

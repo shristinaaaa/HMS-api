@@ -1,6 +1,6 @@
 
 import express from "express";
-import { login, register } from "../controllers/auth.controller";
+import { login, logout, register } from "../controllers/auth.controller";
 import { validate } from "../middlewares/validator.middleware";
 import {
     loginvalidatorschema,
@@ -26,6 +26,10 @@ router.post(
     validate(loginvalidatorschema),
     login
 );
+
+//*logout
+router.post("/logout", logout);
+
 
 //* change Pw
 

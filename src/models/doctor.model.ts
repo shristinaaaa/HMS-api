@@ -3,7 +3,7 @@ import mongoose, { Document } from "mongoose";
 
 interface IDoctor extends Document {
     userId: mongoose.Types.ObjectId;
-    specialization: string;
+    category: mongoose.Types.ObjectId;
     qualification: string;
     license_number: string;
     experience?: number;
@@ -18,8 +18,9 @@ const doctorSchema = new mongoose.Schema<IDoctor>({
         unique: true,
     },
 
-    specialization: {
-        type: String,
+    category: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "DoctorCategory",
         required: true,
     },
 

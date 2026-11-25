@@ -8,7 +8,7 @@ router.post("/",createReceptionist);
 
 router.get("/",getAllReceptionists);
 
-router.get("/id:",getReceptionistById);
+router.get("/:id",getReceptionistById);
 
 router.patch("/:id",updateReceptionist);
 

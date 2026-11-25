@@ -1,11 +1,14 @@
- 
+
 import { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
 import Doctor from "../models/doctor.model";
 import User from "../models/user.model";
+import DoctorCategory from "../models/doctorcategory.model";
 import AppError from "../utils/appError.utils";
 import sendResponse from "../utils/sendresponse.utils";
 import { catchasync } from "../utils/catchasync.utils";
 import { Role } from "../types/enum.types";
+import { getpagination } from "../utils/pagination.utils";
 
 
 //* CREATE DOCTOR
@@ -15,7 +18,7 @@ export const createDoctor = catchasync(
 
         const {
             userId,
-            specialization,
+            category,
             qualification,
             license_number,
             experience,
@@ -45,18 +48,42 @@ export const createDoctor = catchasync(
             throw new AppError("Doctor profile already exists", 409);
         }
 
-        //* create doctor profile
+        //* check category
+        if (!category) {
+            throw new AppError("Doctor category is required", 400);
+        }
+
+        //* validate category ID
+        const categoryId = String(category);
+
+        if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+            throw new AppError("Invalid doctor category ID", 400);
+        }
+
+        //* check whether category exists
+        const existingCategory = await DoctorCategory.findById(categoryId);
+
+        if (!existingCategory) {
+            throw new AppError("Doctor category not found", 404);
+        }
+
+        //* create doctor
         const doctor = await Doctor.create({
             userId,
-            specialization,
+            category: categoryId,
             qualification,
             license_number,
             experience,
         });
 
+        const populatedDoctor = await Doctor.findById(doctor._id)
+            .populate("userId", "full_name email phone profile_image")
+            .populate("category", "name description image");//fetches a doctor from MongoDB and also fetches the related User and DoctorCategory details using populate().
+
+        //* send success response
         sendResponse(res, {
-            message: "Doctor profile created successfully!",
-            data: doctor,
+            message: "Doctor created successfully!",
+            data: populatedDoctor,
             statusCode: 201,
         });
     }
@@ -68,13 +95,97 @@ export const createDoctor = catchasync(
 export const getAllDoctors = catchasync(
     async (req: Request, res: Response, next: NextFunction) => {
 
-        //* find all doctors
-        const doctors = await Doctor.find()
-            .populate("userId", "full_name email phone profile_image");
+        const filter: any = {};//This object will contain the conditions used to search for doctors in MongoDB.
 
+        const {
+            query,
+            category,
+            minexperience,
+            maxexperience,
+            is_approved,
+            page = 1,
+            limit = 10,
+        } = req.query;
+
+        const currentpage = Math.max(1, Number(page) || 1);//The || operator checks whether the left side is truthy or falsy.If the left side is falsy, it returns 1.
+        const perpage = Math.max(1, Number(limit) || 10);
+        const skip = (currentpage - 1) * perpage;
+
+        //* search by qualification and category name
+        if (query) {
+
+            const matchingCategories = await DoctorCategory.find({
+                name: {
+                    $regex: String(query),
+                    $options: "i",
+                },
+            }).select("_id");
+
+            const categoryIds = matchingCategories.map(
+                (item) => item._id
+            );
+
+            filter.$or = [
+                {
+                    qualification: {
+                        $regex: String(query),
+                        $options: "i",
+                    },
+                },
+                {
+                    category: { $in: categoryIds },
+                },
+            ];
+        }
+
+        //* filter by category ID
+        if (category) {
+
+            const categoryId = String(category);
+
+            if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+                throw new AppError("Invalid doctor category ID", 400);
+            }
+
+            filter.category = new mongoose.Types.ObjectId(categoryId);
+        }
+
+        //* filter by experience
+        if (minexperience !== undefined || maxexperience !== undefined) {
+
+            filter.experience = {};
+
+            if (minexperience !== undefined) {
+                filter.experience.$gte = Number(minexperience);
+            }
+
+            if (maxexperience !== undefined) {
+                filter.experience.$lte = Number(maxexperience);
+            }
+        }
+
+        //* filter by approval status
+        if (is_approved !== undefined) {
+            filter.is_approved = String(is_approved) === "true";
+        }
+
+        //* get doctors
+        const doctors = await Doctor.find(filter)
+            .populate("userId", "full_name email phone profile_image")
+            .populate("category", "name description image")
+            .limit(perpage)
+            .skip(skip)
+            .sort({ createdAt: -1 });
+
+        const total = await Doctor.countDocuments(filter);
+
+        //* send success response
         sendResponse(res, {
             message: "Doctors fetched successfully!",
-            data: doctors,
+            data: {
+                doctors,
+                pagination: getpagination(currentpage, perpage, total),
+            },
             statusCode: 200,
         });
     }
@@ -87,18 +198,76 @@ export const getDoctorById = catchasync(
     async (req: Request, res: Response, next: NextFunction) => {
 
         const { id } = req.params;
+        const doctorId = String(id);
 
         //* find doctor by ID
-        const doctor = await Doctor.findById(id)
-            .populate("userId", "full_name email phone profile_image");
+        const doctor = await Doctor.findById(doctorId)
+            .populate("userId", "full_name email phone profile_image")
+            .populate("category", "name description image");
 
         if (!doctor) {
             throw new AppError("Doctor not found", 404);
         }
 
+        //* send success response
         sendResponse(res, {
             message: "Doctor fetched successfully!",
             data: doctor,
+            statusCode: 200,
+        });
+    }
+);
+
+
+//* GET DOCTORS BY CATEGORY
+
+export const getDoctorsByCategory = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        const category = String(req.params.category);
+
+        const {
+            page = 1,
+            limit = 10,
+        } = req.query;
+
+        const currentpage = Math.max(1, Number(page) || 1);
+        const perpage = Math.max(1, Number(limit) || 10);
+        const skip = (currentpage - 1) * perpage;
+
+        //* validate category ID
+        if (!mongoose.Types.ObjectId.isValid(category)) {
+            throw new AppError("Invalid doctor category ID", 400);
+        }
+
+        //* check whether category exists
+        const existingCategory = await DoctorCategory.findById(category);
+
+        if (!existingCategory) {
+            throw new AppError("Doctor category not found", 404);
+        }
+
+        //* find doctors by category ID
+        const filter = {
+            category: new mongoose.Types.ObjectId(category),
+        };
+
+        const doctors = await Doctor.find(filter)
+            .populate("userId", "full_name email phone profile_image")
+            .populate("category", "name description image")
+            .limit(perpage)
+            .skip(skip)
+            .sort({ createdAt: -1 });
+
+        const total = await Doctor.countDocuments(filter);
+
+        //* send success response
+        sendResponse(res, {
+            message: "Doctors fetched by category successfully!",
+            data: {
+                doctors,
+                pagination: getpagination(currentpage, perpage, total),
+            },
             statusCode: 200,
         });
     }
@@ -113,32 +282,50 @@ export const updateDoctor = catchasync(
         const { id } = req.params;
 
         const {
-            specialization,
+            category,
             qualification,
             license_number,
             experience,
         } = req.body;
 
         //* find doctor
-        const doctor = await Doctor.findById(id);
+        const doctor = await Doctor.findById(String(id));
 
         if (!doctor) {
             throw new AppError("Doctor not found", 404);
         }
 
-        //* update only provided fields
-        if (specialization !== undefined) {
-            doctor.specialization = specialization;
+        //* update category
+        if (category !== undefined) {
+
+            const categoryId = String(category);
+
+            //* validate category ID
+            if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+                throw new AppError("Invalid doctor category ID", 400);
+            }
+
+            //* check whether category exists
+            const existingCategory = await DoctorCategory.findById(categoryId);
+
+            if (!existingCategory) {
+                throw new AppError("Doctor category not found", 404);
+            }
+
+            doctor.category = new mongoose.Types.ObjectId(categoryId);
         }
 
+        //* update qualification
         if (qualification !== undefined) {
             doctor.qualification = qualification;
         }
 
+        //* update license number
         if (license_number !== undefined) {
             doctor.license_number = license_number;
         }
 
+        //* update experience
         if (experience !== undefined) {
             doctor.experience = experience;
         }
@@ -146,9 +333,11 @@ export const updateDoctor = catchasync(
         //* save updated doctor
         await doctor.save();
 
-        const updatedDoctor = await Doctor.findById(id)
-            .populate("userId", "full_name email phone profile_image");
+        const updatedDoctor = await Doctor.findById(String(id))
+            .populate("userId", "full_name email phone profile_image")
+            .populate("category", "name description image");
 
+        //* send success response
         sendResponse(res, {
             message: "Doctor updated successfully!",
             data: updatedDoctor,
@@ -165,15 +354,16 @@ export const deleteDoctor = catchasync(
 
         const { id } = req.params;
 
-        //* find and delete doctor profile
-        const doctor = await Doctor.findByIdAndDelete(id);
+        //* find and delete doctor
+        const doctor = await Doctor.findByIdAndDelete(String(id));
 
         if (!doctor) {
             throw new AppError("Doctor not found", 404);
         }
 
+        //* send success response
         sendResponse(res, {
-            message: "Doctor profile deleted successfully!",
+            message: "Doctor deleted successfully!",
             data: null,
             statusCode: 200,
         });
@@ -189,7 +379,7 @@ export const approveDoctor = catchasync(
         const { id } = req.params;
 
         //* find doctor
-        const doctor = await Doctor.findById(id);
+        const doctor = await Doctor.findById(String(id));
 
         if (!doctor) {
             throw new AppError("Doctor not found", 404);
@@ -200,9 +390,14 @@ export const approveDoctor = catchasync(
 
         await doctor.save();
 
+        const approvedDoctor = await Doctor.findById(String(id))
+            .populate("userId", "full_name email phone profile_image")
+            .populate("category", "name description image");
+
+        //* send success response
         sendResponse(res, {
             message: "Doctor approved successfully!",
-            data: doctor,
+            data: approvedDoctor,
             statusCode: 200,
         });
     }

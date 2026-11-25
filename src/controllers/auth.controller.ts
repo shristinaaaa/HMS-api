@@ -4,6 +4,7 @@ import { NextFunction, Request, Response } from "express";
 import User from "../models/user.model";
 import Patient from "../models/patient.model";
 import Doctor from "../models/doctor.model";
+import Receptionist from "../models/receptionist.model";
 
 import { comparePassword, hashPassword } from "../utils/bcrypt.utils";
 import AppError from "../utils/appError.utils";
@@ -14,7 +15,6 @@ import ENV_CONFIG from "../config/env.config";
 
 import { Role } from "../types/enum.types";
 import { uploadFileToCloudinary } from "../utils/cloudinary.utils";
-
 
 
 //* REGISTER
@@ -44,7 +44,8 @@ export const register = catchasync(
 
         } = req.body;
 
-        const file=req.file;
+        const file = req.file;
+
 
         //* check required fields
 
@@ -71,11 +72,12 @@ export const register = catchasync(
         ) as Role;
 
 
-        //* only patient and doctor registration allowed
+        //* only patient, doctor and receptionist registration allowed
 
         if (
             userRole !== Role.PATIENT &&
-            userRole !== Role.DOCTOR
+            userRole !== Role.DOCTOR &&
+            userRole !== Role.RECEPTIONIST
         ) {
             throw new AppError(
                 "Invalid registration role",
@@ -118,17 +120,19 @@ export const register = catchasync(
         });
 
 
-        //*upload profileimage
+        //* upload profile image
 
         if (file) {
 
-        const {path,public_id}=await uploadFileToCloudinary(file,"/profileimg");
+            const { path, public_id } =
+                await uploadFileToCloudinary(file, "/profileimg");
 
-        user.profile_image = {
-        path,
-        public_id
-         };
+            user.profile_image = {
+                path,
+                public_id
+            };
         }
+
 
         //* save user
 
@@ -171,6 +175,17 @@ export const register = catchasync(
             }
 
 
+            //* if receptionist, create receptionist profile
+
+            else if (userRole === Role.RECEPTIONIST) {
+
+                await Receptionist.create({
+                    userId: user._id,
+                });
+
+            }
+
+
         } catch (error) {
 
             //* if profile creation fails,
@@ -193,7 +208,9 @@ export const register = catchasync(
             message:
                 userRole === Role.DOCTOR
                     ? "Doctor registration submitted. Waiting for admin approval."
-                    : "Patient registered successfully!",
+                    : userRole === Role.RECEPTIONIST
+                        ? "Receptionist registered successfully!"
+                        : "Patient registered successfully!",
 
             data: rest,
             statusCode: 201,
@@ -201,6 +218,7 @@ export const register = catchasync(
 
     }
 );
+
 
 
 //* LOGIN
@@ -235,8 +253,8 @@ export const login = catchasync(
 
         if (!user) {
             throw new AppError(
-                "Credentials don't match in our database",
-                400
+                "Invalid email or password",
+                401
             );
         }
 
@@ -251,8 +269,8 @@ export const login = catchasync(
 
         if (!isPasswordMatched) {
             throw new AppError(
-                "Password doesn't match",
-                400
+                "Invalid email or password",
+                401
             );
         }
 
@@ -264,6 +282,24 @@ export const login = catchasync(
                 "Your account is inactive",
                 403
             );
+        }
+
+
+        //* check whether doctor is approved
+
+        if (user.role === Role.DOCTOR) {
+
+            const doctor = await Doctor.findOne({
+                userId: user._id
+            });
+
+            if (!doctor || !doctor.is_approved) {
+                throw new AppError(
+                    "Your doctor account is waiting for admin approval",
+                    403
+                );
+            }
+
         }
 
 
@@ -300,7 +336,7 @@ export const login = catchasync(
         //* send response
 
         sendResponse(res, {
-            message: "Login Success!",
+            message: "Login successful!",
             data: {
                 user: rest,
                 access_token,
@@ -312,8 +348,31 @@ export const login = catchasync(
 );
 
 
-//* CHANGE PASSWORD
 
-//* CHANGE EMAIL
+//* LOGOUT
 
-//* UPDATE PROFILE IMAGE
+export const logout = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        //* clear access token cookie
+
+        res.clearCookie("access_token", {
+            secure: ENV_CONFIG.NODE_ENV !== "development",
+            httpOnly: true,
+            sameSite:
+                ENV_CONFIG.NODE_ENV === "development"
+                    ? "lax"
+                    : "none",
+        });
+
+
+        //* send response
+
+        sendResponse(res, {
+            message: "Logout successful!",
+            data: null,
+            statusCode: 200,
+        });
+
+    }
+);

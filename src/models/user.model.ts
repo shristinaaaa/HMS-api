@@ -35,12 +35,12 @@ const userSchema = new mongoose.Schema<IUser>({
     password: {
         type: String,
         required: [true, "password is required"],
-        select: false,
+        select: false,//Mongoose will not return the password field by default when fetching a user.
     },
 
     role: {
         type: String,
-        enum: Object.values(Role),
+        enum: Object.values(Role),//Object.values(Role) returns an array containing all the values of the Role object
         default: Role.PATIENT,
     },
 
