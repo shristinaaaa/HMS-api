@@ -1,17 +1,47 @@
+
 import { Router } from "express";
-import { createReceptionist, deleteReceptionist, getAllReceptionists, getReceptionistById, updateReceptionist } from "../controllers/receptionist.controller";
 
+import {
+    createReceptionist,
+    deleteReceptionist,
+    getAllReceptionists,
+    getReceptionistById,
+    updateReceptionist
+} from "../controllers/receptionist.controller";
 
-const router=Router();
+import { authenticate } from "../middlewares/auth.middleware";
+import { Role } from "../types/enum.types";
 
-router.post("/",createReceptionist);
+const router = Router();
 
-router.get("/",getAllReceptionists);
+router.post(
+    "/",
+    authenticate([Role.ADMIN]),
+    createReceptionist
+);
 
-router.get("/:id",getReceptionistById);
+router.get(
+    "/",
+    authenticate([Role.ADMIN]),
+    getAllReceptionists
+);
 
-router.patch("/:id",updateReceptionist);
+router.get(
+    "/:id",
+    authenticate([Role.ADMIN]),
+    getReceptionistById
+);
 
-router.delete("/:id",deleteReceptionist);
+router.patch(
+    "/:id",
+    authenticate([Role.ADMIN]),
+    updateReceptionist
+);
+
+router.delete(
+    "/:id",
+    authenticate([Role.ADMIN]),
+    deleteReceptionist
+);
 
 export default router;

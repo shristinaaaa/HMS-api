@@ -116,7 +116,7 @@ export const getAllDoctors = catchasync(
 
             const matchingCategories = await DoctorCategory.find({
                 name: {
-                    $regex: String(query),
+                    $regex: String(query),//regex Allows partial text matching.
                     $options: "i",
                 },
             }).select("_id");
@@ -133,7 +133,7 @@ export const getAllDoctors = catchasync(
                     },
                 },
                 {
-                    category: { $in: categoryIds },
+                    category: { $in: categoryIds },//It finds doctors belonging to either of those categories,which are in categoryid
                 },
             ];
         }

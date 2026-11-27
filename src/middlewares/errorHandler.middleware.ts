@@ -1,4 +1,4 @@
-//to send error as http response
+//to send error as http response and details come through catchasync
 import { NextFunction, Request, Response } from "express";
 import ENV_CONFIG from "../config/env.config";
 

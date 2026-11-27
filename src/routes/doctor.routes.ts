@@ -1,24 +1,74 @@
+
 import { Router } from "express";
-import { approveDoctor, createDoctor, deleteDoctor, getAllDoctors, getDoctorById, updateDoctor } from "../controllers/doctor.controller";
+
+import {
+    approveDoctor,
+    createDoctor,
+    deleteDoctor,
+    getAllDoctors,
+    getDoctorById,
+    updateDoctor
+} from "../controllers/doctor.controller";
+
 import { validate } from "../middlewares/validator.middleware";
-import { createdoctorvalidatorschema, doctoridvalidatorschema, updatedoctorvalidatorschema } from "../validators/doctor.validator";
+import {
+    createdoctorvalidatorschema,
+    doctoridvalidatorschema,
+    updatedoctorvalidatorschema
+} from "../validators/doctor.validator";
+
 import multerFileUploader from "../middlewares/multer.middleware";
+import { authenticate } from "../middlewares/auth.middleware";
+import { Role } from "../types/enum.types";
 
-
-const router=Router();
+const router = Router();
 const upload = multerFileUploader();
 
+// GET ALL DOCTORS
+router.get(
+    "/",
+    authenticate([Role.ADMIN, Role.DOCTOR, Role.PATIENT, Role.RECEPTIONIST]),
+    getAllDoctors
+);
 
-router.get("/",getAllDoctors);
+// GET SINGLE DOCTOR
+router.get(
+    "/:id",
+    authenticate([Role.ADMIN, Role.DOCTOR, Role.PATIENT, Role.RECEPTIONIST]),
+    getDoctorById
+);
 
-router.get("/:id",getDoctorById);
+// CREATE DOCTOR
+router.post(
+    "/",
+    authenticate([Role.ADMIN]),
+    upload.single("profile_image"),
+    validate(createdoctorvalidatorschema),
+    createDoctor
+);
 
-router.post("/",upload.single("profile_image"),validate(createdoctorvalidatorschema),createDoctor);
+// UPDATE DOCTOR
+router.patch(
+    "/:id",
+    authenticate([Role.ADMIN]),
+    validate(updatedoctorvalidatorschema),
+    updateDoctor
+);
 
-router.patch("/:id",validate(updatedoctorvalidatorschema),updateDoctor);
+// DELETE DOCTOR
+router.delete(
+    "/:id",
+    authenticate([Role.ADMIN]),
+    validate(doctoridvalidatorschema),
+    deleteDoctor
+);
 
-router.delete("/:id",validate(doctoridvalidatorschema),deleteDoctor);
-
-router.patch("/:id/approve",validate(doctoridvalidatorschema),approveDoctor);
+// APPROVE DOCTOR
+router.patch(
+    "/:id/approve",
+    authenticate([Role.ADMIN]),
+    validate(doctoridvalidatorschema),
+    approveDoctor
+);
 
 export default router;
