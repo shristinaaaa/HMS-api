@@ -10,7 +10,10 @@ export const createdoctorvalidatorschema = z.object({
             "Invalid User ID"
         ),
 
-        specialization: z.string().min(1, "Specialization is required"),
+        category: z.string().refine(
+            (id) => mongoose.Types.ObjectId.isValid(id),
+            "Invalid Doctor Category ID"
+        ),
 
         qualification: z.string().min(1, "Qualification is required"),
 
@@ -26,9 +29,15 @@ export const createdoctorvalidatorschema = z.object({
 // UPDATE DOCTOR
 export const updatedoctorvalidatorschema = z.object({
     body: z.object({
-        specialization: z.string().min(1).optional(),
+        category: z.string().refine(
+            (id) => mongoose.Types.ObjectId.isValid(id),
+            "Invalid Doctor Category ID"
+        ).optional(),
+
         qualification: z.string().min(1).optional(),
+
         license_number: z.string().min(1).optional(),
+
         experience: z.coerce.number().min(0).optional(),
     }).refine(
         (data) => Object.keys(data).length > 0,

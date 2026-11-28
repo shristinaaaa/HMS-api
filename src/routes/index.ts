@@ -8,7 +8,7 @@ import patientRoutes from "./patient.routes";
 import doctorRoutes from "./doctor.routes";
 import receptionistRoutes from "./receptionist.routes";
 import appointmentRoutes from "./appointment.routes";
-
+import doctorCategoryRoutes from "./doctorcategory.routes"
 const router = express.Router();
 
 //* using routes
@@ -18,5 +18,6 @@ router.use("/patients", patientRoutes);
 router.use("/doctors", doctorRoutes);
 router.use("/receptionists", receptionistRoutes);
 router.use("/appointments", appointmentRoutes);
+router.use("/doctor-categories",doctorCategoryRoutes);
 
 export default router;

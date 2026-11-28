@@ -26,6 +26,13 @@ const ENV_CONFIG={
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
     ADMIN_PHONE: process.env.ADMIN_PHONE,
 
+    //*nodemailer
+    SMTP_HOST:process.env.SMTP_HOST!!,
+    SMTP_PORT:process.env.SMTP_PORT!!,
+    SMTP_SERVICE:process.env.SMTP_SERVICE!!,
+    SMTP_USER:process.env.SMTP_USER!!,
+    SMTP_PASS:process.env.SMTP_PASS!!,
+    SMTP_MAIL_FROM:process.env.SMTP_MAIL_FROM!!,
 }
 
 export default ENV_CONFIG;

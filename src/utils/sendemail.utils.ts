@@ -1,64 +1,38 @@
+import { MailOptions } from "nodemailer/lib/smtp-transport";
+import ENV_CONFIG from "../config/env.config";
+import transporter from "../config/nodemailer.config";
 
-import nodemailer from "nodemailer";
-import AppError from "./appError.utils";
-
-//* Create email transporter
-
-const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: Number(process.env.EMAIL_PORT),
-    secure: process.env.EMAIL_SECURE === "true",
-
-    auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASSWORD,
-    },
-});
-
-//* Send email utility
-
-interface SendEmailOptions {
-    to: string;
-    subject: string;
-    html: string;
+interface IMailOption{
+    to:string|string[];
+    subject:string;
+    html:string;
+    cc?:string|string[];
+    bcc?:string|string[]
+    attachments?:any[];
 }
 
-const sendEmail = async ({
-    to,
-    subject,
-    html,
-}: SendEmailOptions) => {
-
-    try {
-
-        if (
-            !process.env.EMAIL_USER ||
-            !process.env.EMAIL_PASSWORD
-        ) {
-            throw new AppError(
-                "Email credentials are missing from environment variables",
-                500
-            );
-        }
-
-        const info = await transporter.sendMail({
-            from: `"Hospital Management System" <${process.env.EMAIL_USER}>`,
+export const sendEmail=async({
+    to,subject,html,cc,bcc,attachments,
+}:IMailOption)=>{
+    try{
+        const options:MailOptions={
+            from:ENV_CONFIG.SMTP_MAIL_FROM,
             to,
             subject,
             html,
-        });
-
-        return info;
-
-    } catch (error) {
-
-        console.error("Email sending failed:", error);
-
-        throw new AppError(
-            "Failed to send email. Please try again later.",
-            500
-        );
+        };
+        if(cc){
+            options["cc"]=cc;
+        }
+        if(bcc){
+            options["bcc"]=bcc;
+        }
+        if(attachments){
+            options.attachments=attachments;
+        }
+        await transporter.sendMail((options));
+        console.log("mail sent");
+    }catch(error){
+        console.log(error);
     }
 };
-
-export default sendEmail;

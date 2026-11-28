@@ -9,7 +9,10 @@ export const authenticate =(roles?:Role[])=>{
         try{
             console.log("authenticate middleware");
             //*get access token
-            const token=req.cookies["access_token"];
+            const token = req.cookies["access_token"] ||
+            (req.headers.authorization?.startsWith("Bearer ")
+            ? req.headers.authorization.split(" ")[1]
+            : undefined);
             if(!token){
                 throw new AppError("unauthorized, login required",401);
             }

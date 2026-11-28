@@ -4,7 +4,6 @@ import z from "zod";
 //* LOGIN
 export const loginvalidatorschema = z.object({
 
-    // body
     body: z.object({
         email: z.email("invalid email"),
 
@@ -12,10 +11,7 @@ export const loginvalidatorschema = z.object({
             .min(1, "password is required"),
     }),
 
-    // params
     params: z.object({}),
-
-    // query
     query: z.object({}),
 });
 
@@ -23,7 +19,6 @@ export const loginvalidatorschema = z.object({
 //* REGISTER
 export const registervalidatorschema = z.object({
 
-    // body
     body: z.object({
 
         // Common user fields
@@ -54,20 +49,17 @@ export const registervalidatorschema = z.object({
         emergency_contact: z.string().optional(),
 
         // Doctor fields
-        specialization: z.string().optional(),
+        category: z.string().optional(),
 
         qualification: z.string().optional(),
 
         license_number: z.string().optional(),
 
-        experience: z.string().optional(),
+        experience: z.coerce.number().min(0).optional(),
 
     }),
 
-    // params
     params: z.object({}),
-
-    // query
     query: z.object({}),
 });
 
@@ -75,7 +67,6 @@ export const registervalidatorschema = z.object({
 //* CHANGE PASSWORD
 export const changepasswordvalidatorschema = z.object({
 
-    // body
     body: z.object({
 
         oldpassword: z.string("old password is required")
@@ -88,9 +79,6 @@ export const changepasswordvalidatorschema = z.object({
 
     }),
 
-    // params
     params: z.object({}),
-
-    // query
     query: z.object({}),
 });
