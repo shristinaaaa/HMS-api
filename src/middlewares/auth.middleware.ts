@@ -21,6 +21,14 @@ export const authenticate =(roles?:Role[])=>{
             if(!decoded_data){
                 throw new AppError("unauthorized,access denied",401);
             }
+
+            //Attach loggedin user to request
+            req.user={
+                _id:decoded_data._id.toString(),
+                email:decoded_data.email,
+                role:decoded_data.role
+            };
+
             //*role based access
             if(roles && !roles.includes(decoded_data.role)){
                 throw new AppError("forbidden ,access denied",403);

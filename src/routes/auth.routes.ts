@@ -1,12 +1,13 @@
 
 import express from "express";
-import { login, logout, register } from "../controllers/auth.controller";
+import { getProfile, login, logout, register } from "../controllers/auth.controller";
 import { validate } from "../middlewares/validator.middleware";
 import {
     loginvalidatorschema,
     registervalidatorschema
 } from "../validators/auth.validator";
 import multerFileUploader from "../middlewares/multer.middleware";
+import { authenticate } from "../middlewares/auth.middleware";
 
 const router = express.Router();
 
@@ -29,6 +30,13 @@ router.post(
 
 //*logout
 router.post("/logout", logout);
+
+//*get logged in user profile
+router.get(
+    "/profile",
+    authenticate(),
+    getProfile
+);
 
 
 //* change Pw

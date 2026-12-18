@@ -16,7 +16,7 @@ interface IAppointment extends Document{
 const appointmentSchema=new mongoose.Schema<IAppointment>({
     patientID:{
         type:mongoose.Schema.Types.ObjectId,
-        ref:"Patiennt",
+        ref:"Patient",
         required:true,
     },
     doctorID:{

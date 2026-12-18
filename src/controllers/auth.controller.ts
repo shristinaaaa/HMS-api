@@ -523,7 +523,7 @@ export const changeProfileImage=catchasync(
        user.profile_image={
         public_id,path,
        };
-       await user.save;
+       await user.save();
        sendResponse(res,
         {
         message:'profile updated',

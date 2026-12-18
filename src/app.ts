@@ -3,6 +3,7 @@ import express, { NextFunction, Request, Response } from "express";
 import errorHandler from "./middlewares/errorHandler.middleware";
 import AppError from "./utils/appError.utils";
 import cookieParser from "cookie-parser";
+import cors from 'cors';
 
 //* importing routes
 import routes from "./routes";
@@ -10,6 +11,13 @@ import routes from "./routes";
 const app = express();
 
 //* GLOBAL MIDDLEWARES
+
+app.use(
+    cors({
+        origin: "http://localhost:3000",
+        credentials: true,
+    })
+)
 
 app.use(cookieParser());
 
