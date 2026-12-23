@@ -402,3 +402,23 @@ export const approveDoctor = catchasync(
         });
     }
 );
+
+
+//*FETCH APPROVED DOCTORS
+
+export const getApprovedDoctors = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        const doctors = await Doctor.find({
+            is_approved: true,
+        })
+            .populate("userId", "full_name email")
+            .populate("category", "name");
+
+        sendResponse(res, {
+            message: "Approved doctors fetched successfully!",
+            data: doctors,
+            statusCode: 200,
+        });
+    }
+);

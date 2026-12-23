@@ -38,7 +38,7 @@ const appointmentSchema=new mongoose.Schema<IAppointment>({
     },
     status:{
         type:String,
-        enum:["pending","rejeted","cancelled","completed"],
+        enum:["pending","rejected","cancelled","completed"],
         default:"pending",
     },
     notes:{
