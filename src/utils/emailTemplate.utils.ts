@@ -307,6 +307,3 @@ export const generateLoginDetectedHtml = ({
     return html;
 };
 
-//forgot password send otp
-
-//change email send otp

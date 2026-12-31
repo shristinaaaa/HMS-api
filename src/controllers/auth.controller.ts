@@ -92,7 +92,7 @@ export const register = catchasync(
         ) {
             throw new AppError("Invalid registration role", 400);
         }
-
+     
 
         //* CHECK DUPLICATE EMAIL
 
@@ -309,7 +309,6 @@ export const login = catchasync(
 
 
         //* FIND USER
-
         //* PASSWORD IS SELECT FALSE IN USER MODEL
         //* SO EXPLICITLY SELECT IT
 
@@ -332,7 +331,7 @@ export const login = catchasync(
             password,
             user.password
         );
-
+        
 
         if (!isPasswordMatched) {
             throw new AppError(
@@ -501,33 +500,400 @@ export const getProfile = catchasync(
     }
 );
 
+//* FORGOT PASSWORD - SEND OTP
 
-//*forgot pw l->login nai hudaina email ma otp match vayo vane pw reset garne
-//*change email
+export const forgotPassword = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
 
-//*update profile image  
-export const changeProfileImage=catchasync(
-    async(req: Request, res: Response, next: NextFunction)=>{
-       if(!req.user){
-        throw new AppError("User not authenticated",401);
-       } 
-       const{_id}=req.user;
-       const file=req.file;
-       if(!file) throw new AppError("image is required",400);
-       const user=await User.findById(_id);
-       if(!user) throw new AppError("profile not found",400);
-       const {public_id,path}=await uploadFileToCloudinary(file,"/profileimg");
-       if(user.profile_image) {
-        await deleteFileFromCloudinary(user.profile_image?.public_id);
-       }
-       user.profile_image={
-        public_id,path,
-       };
-       await user.save();
-       sendResponse(res,
-        {
-        message:'profile updated',
-        data:user,
-        statusCode:200,
+        const { email } = req.body;
+
+        if (!email || !String(email).trim()) {
+            throw new AppError("Email is required", 400);
+        }
+
+        const normalizedEmail = String(email).trim().toLowerCase();
+
+        const user = await User.findOne({
+            email: normalizedEmail
         });
-      });
+
+        // Generic response prevents revealing whether an account exists
+        if (!user) {
+            return sendResponse(res, {
+                message: "If the account exists, an OTP has been sent",
+                data: null,
+                statusCode: 200
+            });
+        }
+
+        //* GENERATE OTP
+
+        const { otp, otpHash, expiresAt } = generateOtp();
+
+        //* REMOVE PREVIOUS FORGOT PASSWORD OTP
+
+        await Otp.deleteMany({
+            userId: user._id,
+            type: OtpType.FORGOT_PASSWORD
+        });
+
+        //* SAVE OTP HASH
+
+        await Otp.create({
+            userId: user._id,
+            otpHash,
+            type: OtpType.FORGOT_PASSWORD,
+            expiresAt
+        });
+
+        //* SEND OTP EMAIL
+
+        await sendEmail({
+            to: user.email,
+            subject: "Password Reset OTP",
+            html: `
+                <h2>Password Reset Request</h2>
+                <p>Hello ${user.full_name},</p>
+                <p>Your password reset OTP is:</p>
+                <h1>${otp}</h1>
+                <p>This OTP expires in 5 minutes.</p>
+                <p>If you did not request this, please ignore this email.</p>
+            `
+        });
+
+        sendResponse(res, {
+            message: "If the account exists, an OTP has been sent",
+            data: null,
+            statusCode: 200
+        });
+
+    }
+);
+
+//* RESET PASSWORD
+
+export const resetPassword = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        const { email, otp, newPassword } = req.body;
+
+        if (!email || !otp || !newPassword) {
+            throw new AppError(
+                "Email, OTP and new password are required",
+                400
+            );
+        }
+
+        if (String(newPassword).length < 8) {
+            throw new AppError(
+                "Password must be at least 8 characters",
+                400
+            );
+        }
+
+        //* FIND USER
+
+        const user = await User.findOne({
+            email: String(email).trim().toLowerCase()
+        });
+
+        if (!user) {
+            throw new AppError("Invalid OTP or email", 400);
+        }
+
+        //* FIND VALID OTP
+
+        const otpRecord = await Otp.findOne({
+            userId: user._id,
+            type: OtpType.FORGOT_PASSWORD,
+            isUsed: false,
+            expiresAt: { $gt: new Date() }
+        }).sort({ createdAt: -1 });
+
+        if (!otpRecord) {
+            throw new AppError("OTP expired or not found", 400);
+        }
+
+        //* CHECK OTP ATTEMPTS
+
+        if (otpRecord.attempts >= 5) {
+            await otpRecord.deleteOne();
+
+            throw new AppError(
+                "Maximum OTP attempts exceeded. Request a new OTP",
+                429
+            );
+        }
+
+        //* VERIFY OTP
+
+        const isOtpValid = verifyOtp(
+            String(otp),
+            otpRecord.otpHash
+        );
+
+        if (!isOtpValid) {
+            otpRecord.attempts += 1;
+            await otpRecord.save();
+
+            throw new AppError("Invalid OTP", 400);
+        }
+
+        //* HASH NEW PASSWORD
+
+        const hashedPassword = await hashPassword(newPassword);
+
+        //* UPDATE PASSWORD
+
+        user.password = hashedPassword;
+        await user.save();
+
+        //* MARK OTP AS USED
+
+        otpRecord.isUsed = true;
+        await otpRecord.save();
+
+        sendResponse(res, {
+            message: "Password reset successfully. Please login again",
+            data: null,
+            statusCode: 200
+        });
+
+    }
+);
+
+
+//* REQUEST EMAIL CHANGE OTP
+
+export const requestEmailChange = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        if (!req.user) {
+            throw new AppError("User not authenticated", 401);
+        }
+
+        const { newEmail } = req.body;
+
+        if (!newEmail || !String(newEmail).trim()) {
+            throw new AppError("New email is required", 400);
+        }
+
+        const normalizedEmail = String(newEmail).trim().toLowerCase();
+
+        //* FIND CURRENT USER
+
+        const user = await User.findById(req.user._id);
+
+        if (!user) {
+            throw new AppError("User not found", 404);
+        }
+
+        //* CHECK IF NEW EMAIL IS SAME
+
+        if (normalizedEmail === user.email.toLowerCase()) {
+            throw new AppError(
+                "New email must be different from current email",
+                400
+            );
+        }
+
+        //* CHECK IF EMAIL ALREADY EXISTS
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
+            throw new AppError("Email already registered", 409);
+        }
+
+        //* GENERATE OTP
+
+        const { otp, otpHash, expiresAt } = generateOtp();
+
+        //* DELETE PREVIOUS EMAIL CHANGE OTP
+
+        await Otp.deleteMany({
+            userId: user._id,
+            type: OtpType.CHANGE_EMAIL
+        });
+
+        //* SAVE OTP
+
+        await Otp.create({
+            userId: user._id,
+            otpHash,
+            type: OtpType.CHANGE_EMAIL,
+            expiresAt,
+            newEmail: normalizedEmail
+        });
+
+        //* SEND OTP TO NEW EMAIL
+
+        await sendEmail({
+            to: normalizedEmail,
+            subject: "Verify Your New Email",
+            html: `
+                <h2>Email Change Verification</h2>
+                <p>Hello ${user.full_name},</p>
+                <p>Your email verification OTP is:</p>
+                <h1>${otp}</h1>
+                <p>This OTP expires in 5 minutes.</p>
+                <p>If you did not request this change, please ignore this email.</p>
+            `
+        });
+
+        sendResponse(res, {
+            message: "OTP sent to your new email address",
+            data: null,
+            statusCode: 200
+        });
+
+    }
+);
+
+
+//* VERIFY EMAIL CHANGE OTP
+
+export const verifyEmailChange = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        if (!req.user) {
+            throw new AppError("User not authenticated", 401);
+        }
+
+        const { otp } = req.body;
+
+        if (!otp) {
+            throw new AppError("OTP is required", 400);
+        }
+
+        //* FIND USER
+
+        const user = await User.findById(req.user._id);
+
+        if (!user) {
+            throw new AppError("User not found", 404);
+        }
+
+        //* FIND EMAIL CHANGE OTP
+
+        const otpRecord = await Otp.findOne({
+            userId: user._id,
+            type: OtpType.CHANGE_EMAIL,
+            isUsed: false,
+            expiresAt: { $gt: new Date() }
+        }).sort({ createdAt: -1 });
+
+        if (!otpRecord || !otpRecord.newEmail) {
+            throw new AppError("OTP expired or not found", 400);
+        }
+
+        //* CHECK ATTEMPTS
+
+        if (otpRecord.attempts >= 5) {
+            await otpRecord.deleteOne();
+
+            throw new AppError(
+                "Maximum OTP attempts exceeded. Request a new OTP",
+                429
+            );
+        }
+
+        //* VERIFY OTP
+
+        const isOtpValid = verifyOtp(
+            String(otp),
+            otpRecord.otpHash
+        );
+
+        if (!isOtpValid) {
+            otpRecord.attempts += 1;
+            await otpRecord.save();
+
+            throw new AppError("Invalid OTP", 400);
+        }
+
+        //* CHECK EMAIL AGAIN
+
+        const existingUser = await User.findOne({
+            email: otpRecord.newEmail,
+            _id: { $ne: user._id }
+        });
+
+        if (existingUser) {
+            throw new AppError("Email already registered", 409);
+        }
+
+        //* UPDATE EMAIL
+
+        user.email = otpRecord.newEmail;
+        await user.save();
+
+        //* MARK OTP AS USED
+
+        otpRecord.isUsed = true;
+        await otpRecord.save();
+
+        sendResponse(res, {
+            message: "Email changed successfully",
+            data: {
+                email: user.email
+            },
+            statusCode: 200
+        });
+
+    }
+);
+
+
+// Edit user profile
+export const editProfile = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        // 1. Check whether the user is authenticated
+        if (!req.user) {
+            throw new AppError("User not authenticated", 401);
+        }
+
+        // 2. Get the logged-in user's ID
+        const { _id } = req.user;
+
+        // 3. Get editable fields from request body
+        const { full_name, phone } = req.body;
+
+        // 4. Find the user in the database
+        const user = await User.findById(_id);
+
+        if (!user) {
+            throw new AppError("User not found", 404);
+        }
+
+        // 5. Update only the fields provided by the user
+        if (full_name !== undefined) {
+            if (typeof full_name !== "string" || full_name.trim().length < 3) {
+                throw new AppError("Full name must contain at least 3 characters", 400);
+            }
+
+            user.full_name = full_name.trim();
+        }
+
+        if (phone !== undefined) {
+            if (phone !== null && (typeof phone !== "string" || phone.trim().length < 10 || phone.trim().length > 15)) {
+                throw new AppError("Phone number must be between 10 and 15 characters", 400);
+            }
+
+            user.phone = phone === null || phone.trim() === "" ? undefined : phone.trim();
+        }
+
+        // 6. Save updated information
+        await user.save();
+
+        // 7. Send response
+        sendResponse(res, {
+            message: "Profile updated successfully",
+            data: user,
+            statusCode: 200,
+        });
+    }
+);

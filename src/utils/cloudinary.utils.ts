@@ -17,7 +17,7 @@ export const uploadFileToCloudinary = async (
         const { secure_url, public_id } =
             await cloudinary.uploader.upload(file.path, {
                 folder: folder,
-                unique_filename: true,
+                unique_filename: true, 
             });
 
         console.log("Cloudinary upload successful!");

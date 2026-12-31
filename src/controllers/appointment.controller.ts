@@ -1,8 +1,10 @@
 
 import { Request, Response, NextFunction } from "express";
+
 import Appointment from "../models/appointment.model";
 import Patient from "../models/patient.model";
 import Doctor from "../models/doctor.model";
+
 import AppError from "../utils/appError.utils";
 import sendResponse from "../utils/sendresponse.utils";
 import { catchasync } from "../utils/catchasync.utils";
@@ -13,49 +15,87 @@ import { catchasync } from "../utils/catchasync.utils";
 export const createAppointment = catchasync(
     async (req: Request, res: Response, next: NextFunction) => {
 
+        //* Check logged-in user
+        if (!req.user) {
+            throw new AppError("Please login first", 401);
+        }
+
         const {
-            patientID,
             doctorID,
             appointment_date,
             appointment_time,
             reason,
         } = req.body;
 
-        //* check patient
-        const patient = await Patient.findById(patientID);
+        //* Find logged-in patient's profile
+        const patient = await Patient.findOne({
+            userID: req.user._id,
+        });
 
         if (!patient) {
             throw new AppError("Patient not found", 404);
         }
 
-        //* check doctor
+        //* Check doctor ID
+        if (!doctorID) {
+            throw new AppError("Doctor ID is required", 400);
+        }
+
+        //* Check doctor
         const doctor = await Doctor.findById(doctorID);
 
         if (!doctor) {
             throw new AppError("Doctor not found", 404);
         }
 
-        //* check doctor approval
+        //* Check doctor approval
         if (!doctor.is_approved) {
             throw new AppError("Doctor is not approved yet", 400);
         }
 
-        //* check appointment date
-        const appointmentDate = new Date(appointment_date);
-
-        if (
-            isNaN(appointmentDate.getTime()) ||
-            appointmentDate <= new Date()
-        ) {
-            throw new AppError("Please select a future appointment date", 400);
+        //* Check appointment date
+        if (!appointment_date) {
+            throw new AppError("Appointment date is required", 400);
         }
 
-        //* check whether doctor is already booked
+        const appointmentDate = new Date(appointment_date);
+
+        if (isNaN(appointmentDate.getTime())) {
+            throw new AppError("Invalid appointment date", 400);
+        }
+
+        //* Prevent booking a past calendar date
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const selectedDay = new Date(appointmentDate);
+        selectedDay.setHours(0, 0, 0, 0);
+
+        if (selectedDay < today) {
+            throw new AppError(
+                "Please select a future appointment date",
+                400
+            );
+        }
+
+        //* Check appointment time
+        if (!appointment_time) {
+            throw new AppError("Appointment time is required", 400);
+        }
+
+        //* Check reason
+        if (!reason || !String(reason).trim()) {
+            throw new AppError("Reason for visit is required", 400);
+        }
+
+        //* Check whether doctor is already booked
         const existingAppointment = await Appointment.findOne({
             doctorID,
             appointment_date: appointmentDate,
             appointment_time,
-            status: { $in: ["pending", "approved"] },
+            status: {
+                $in: ["pending", "approved"],
+            },
         });
 
         if (existingAppointment) {
@@ -65,15 +105,16 @@ export const createAppointment = catchasync(
             );
         }
 
-        //* create appointment
+        //* Create appointment
         const appointment = await Appointment.create({
-            patientID,
+            patientID: patient._id,
             doctorID,
             appointment_date: appointmentDate,
             appointment_time,
-            reason,
+            reason: String(reason).trim(),
         });
 
+        //* Send success response
         sendResponse(res, {
             message: "Appointment booked successfully!",
             data: appointment,
@@ -88,7 +129,7 @@ export const createAppointment = catchasync(
 export const getAllAppointments = catchasync(
     async (req: Request, res: Response, next: NextFunction) => {
 
-        //* find all appointments
+        //* Find all appointments
         const appointments = await Appointment.find()
             .populate({
                 path: "patientID",
@@ -100,11 +141,12 @@ export const getAllAppointments = catchasync(
             .populate({
                 path: "doctorID",
                 populate: {
-                    path: "userID",
+                    path: "userId",
                     select: "full_name email phone",
                 },
             });
 
+        //* Send success response
         sendResponse(res, {
             message: "Appointments fetched successfully!",
             data: appointments,
@@ -121,7 +163,7 @@ export const getAppointmentById = catchasync(
 
         const { id } = req.params;
 
-        //* find appointment by ID
+        //* Find appointment
         const appointment = await Appointment.findById(id)
             .populate({
                 path: "patientID",
@@ -133,7 +175,7 @@ export const getAppointmentById = catchasync(
             .populate({
                 path: "doctorID",
                 populate: {
-                    path: "userID",
+                    path: "userId",
                     select: "full_name email phone",
                 },
             });
@@ -142,6 +184,7 @@ export const getAppointmentById = catchasync(
             throw new AppError("Appointment not found", 404);
         }
 
+        //* Send success response
         sendResponse(res, {
             message: "Appointment fetched successfully!",
             data: appointment,
@@ -158,16 +201,17 @@ export const getPatientAppointments = catchasync(
 
         const { patientID } = req.params;
 
-        //* find patient's appointments
+        //* Find patient's appointments
         const appointments = await Appointment.find({ patientID })
             .populate({
                 path: "doctorID",
                 populate: {
-                    path: "userID",
+                    path: "userId",
                     select: "full_name email phone",
                 },
             });
 
+        //* Send success response
         sendResponse(res, {
             message: "Patient appointments fetched successfully!",
             data: appointments,
@@ -184,7 +228,7 @@ export const getDoctorAppointments = catchasync(
 
         const { doctorID } = req.params;
 
-        //* find doctor's appointments
+        //* Find doctor's appointments
         const appointments = await Appointment.find({ doctorID })
             .populate({
                 path: "patientID",
@@ -194,6 +238,7 @@ export const getDoctorAppointments = catchasync(
                 },
             });
 
+        //* Send success response
         sendResponse(res, {
             message: "Doctor appointments fetched successfully!",
             data: appointments,
@@ -216,14 +261,14 @@ export const updateAppointment = catchasync(
             reason,
         } = req.body;
 
-        //* find appointment
+        //* Find appointment
         const appointment = await Appointment.findById(id);
 
         if (!appointment) {
             throw new AppError("Appointment not found", 404);
         }
 
-        //* determine updated date and time
+        //* Determine updated date and time
         const newDate = appointment_date !== undefined
             ? new Date(appointment_date)
             : appointment.appointment_date;
@@ -232,7 +277,7 @@ export const updateAppointment = catchasync(
             ? appointment_time
             : appointment.appointment_time;
 
-        //* check updated date
+        //* Check updated date
         if (
             appointment_date !== undefined &&
             (
@@ -246,7 +291,7 @@ export const updateAppointment = catchasync(
             );
         }
 
-        //* check whether updated slot is already booked
+        //* Check whether updated slot is already booked
         if (
             appointment_date !== undefined ||
             appointment_time !== undefined
@@ -256,7 +301,9 @@ export const updateAppointment = catchasync(
                 doctorID: appointment.doctorID,
                 appointment_date: newDate,
                 appointment_time: newTime,
-                status: { $in: ["pending", "approved"] },
+                status: {
+                    $in: ["pending", "approved"],
+                },
             });
 
             if (existingAppointment) {
@@ -267,7 +314,7 @@ export const updateAppointment = catchasync(
             }
         }
 
-        //* update appointment fields
+        //* Update appointment fields
         appointment.appointment_date = newDate;
         appointment.appointment_time = newTime;
 
@@ -275,9 +322,10 @@ export const updateAppointment = catchasync(
             appointment.reason = reason;
         }
 
-        //* save updated appointment
+        //* Save updated appointment
         await appointment.save();
 
+        //* Send success response
         sendResponse(res, {
             message: "Appointment updated successfully!",
             data: appointment,
@@ -295,7 +343,7 @@ export const updateAppointmentStatus = catchasync(
         const { id } = req.params;
         const { status } = req.body;
 
-        //* allowed statuses
+        //* Allowed statuses
         const allowedStatuses = [
             "pending",
             "approved",
@@ -304,21 +352,25 @@ export const updateAppointmentStatus = catchasync(
             "completed",
         ];
 
-        if (!allowedStatuses.includes(status)) {
+        if (!allowedStatuses.includes(status)) {  
             throw new AppError("Invalid appointment status", 400);
         }
 
-        //* update appointment status
+        //* Update appointment status
         const appointment = await Appointment.findByIdAndUpdate(
             id,
             { status },
-            { new: true, runValidators: true }
+            {
+                new: true,
+                runValidators: true,
+            }
         );
 
         if (!appointment) {
             throw new AppError("Appointment not found", 404);
         }
 
+        //* Send success response
         sendResponse(res, {
             message: "Appointment status updated successfully!",
             data: appointment,
@@ -335,13 +387,14 @@ export const deleteAppointment = catchasync(
 
         const { id } = req.params;
 
-        //* find and delete appointment
+        //* Find and delete appointment
         const appointment = await Appointment.findByIdAndDelete(id);
 
         if (!appointment) {
             throw new AppError("Appointment not found", 404);
         }
 
+        //* Send success response
         sendResponse(res, {
             message: "Appointment deleted successfully!",
             data: null,

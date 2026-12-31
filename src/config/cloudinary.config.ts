@@ -8,4 +8,4 @@ cloudinary.config({
     api_secret:ENV_CONFIG.CLOUDINARY_API_SECRET,
 });
 
-export default  cloudinary
+export default cloudinary

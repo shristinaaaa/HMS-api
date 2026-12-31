@@ -6,11 +6,13 @@ import {
     createDoctor,
     deleteDoctor,
     getAllDoctors,
+    getApprovedDoctors,
     getDoctorById,
     updateDoctor
 } from "../controllers/doctor.controller";
 
 import { validate } from "../middlewares/validator.middleware";
+
 import {
     createdoctorvalidatorschema,
     doctoridvalidatorschema,
@@ -27,14 +29,37 @@ const upload = multerFileUploader();
 // GET ALL DOCTORS
 router.get(
     "/",
-    authenticate([Role.ADMIN, Role.DOCTOR, Role.PATIENT, Role.RECEPTIONIST]),
+    authenticate([
+        Role.ADMIN,
+        Role.DOCTOR,
+        Role.PATIENT,
+        Role.RECEPTIONIST
+    ]),
     getAllDoctors
+);
+
+// GET APPROVED DOCTORS
+// Patients can see approved doctors for booking appointments
+router.get(
+    "/approved",
+    authenticate([
+        Role.ADMIN,
+        Role.DOCTOR,
+        Role.PATIENT,
+        Role.RECEPTIONIST
+    ]),
+    getApprovedDoctors
 );
 
 // GET SINGLE DOCTOR
 router.get(
     "/:id",
-    authenticate([Role.ADMIN, Role.DOCTOR, Role.PATIENT, Role.RECEPTIONIST]),
+    authenticate([
+        Role.ADMIN,
+        Role.DOCTOR,
+        Role.PATIENT,
+        Role.RECEPTIONIST
+    ]),
     getDoctorById
 );
 

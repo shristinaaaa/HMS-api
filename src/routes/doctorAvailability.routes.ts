@@ -4,7 +4,7 @@ import { Router } from "express";
 
 import { authenticate } from "../middlewares/auth.middleware";
 import { Role } from "../types/enum.types";
-import { getAvailableSlots, getMyAvailability, setDoctorAvailability } from "../controllers/doctorAvailability.controller";
+import { getAvailableSlots, getDoctorAvailability, getMyAvailability, setDoctorAvailability } from "../controllers/doctorAvailability.controller";
 
 const router = Router();
 
@@ -27,6 +27,12 @@ router.get(
     "/:doctorID/slots",
     authenticate([Role.PATIENT]),
     getAvailableSlots
+);
+
+router.get(
+    "/:doctorID/availability",
+    authenticate([Role.PATIENT]),
+    getDoctorAvailability
 );
 
 export default router;

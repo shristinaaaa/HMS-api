@@ -391,3 +391,35 @@ export const getAvailableSlots = catchasync(
         });
     }
 );
+
+export const getDoctorAvailability = catchasync(
+    async (req: Request, res: Response, next: NextFunction) => {
+
+        const { doctorID } = req.params;
+
+        const doctor = await Doctor.findOne({
+            _id: doctorID,
+            is_approved: true,
+        });
+
+        if (!doctor) {
+            return next(new AppError("Approved doctor not found", 404));
+        }
+
+        const availability = await DoctorAvailability.findOne({
+            doctorID: doctor._id,
+        });
+
+        if (!availability) {
+            return next(
+                new AppError("Doctor has not configured availability", 404)
+            );
+        }
+
+        return sendResponse(res, {
+            message: "Doctor availability fetched successfully",
+            data: availability,
+            statusCode: 200,
+        });
+    }
+);

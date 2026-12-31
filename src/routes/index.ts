@@ -11,7 +11,7 @@ import appointmentRoutes from "./appointment.routes";
 import doctorCategoryRoutes from "./doctorcategory.routes"
 import dashboardRoutes from "./dashboard.routes"
 import doctorAvailabilityRoutes from "./doctorAvailability.routes"
-
+import adminRoutes from "./admin.routes"
 const router = express.Router();
 
 //* using routes
@@ -24,5 +24,6 @@ router.use("/appointments", appointmentRoutes);
 router.use("/doctor-categories",doctorCategoryRoutes);
 router.use("/dashboard",dashboardRoutes);
 router.use("/doctor-availability",doctorAvailabilityRoutes)
+router.use("/admin",adminRoutes)
 
 export default router;
