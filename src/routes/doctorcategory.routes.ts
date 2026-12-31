@@ -25,7 +25,7 @@ router.get("/:id", getDoctorCategoryById);
 // Create a doctor category - Admin only
 router.post(
     "/",
-    authenticate([Role.ADMIN]),
+ 
     upload.single("image"),
     createDoctorCategory
 );
@@ -33,7 +33,7 @@ router.post(
 // Update a doctor category - Admin only
 router.patch(
     "/:id",
-    authenticate([Role.ADMIN]),
+    
     upload.single("image"),
     updateDoctorCategory
 );
@@ -41,7 +41,7 @@ router.patch(
 // Delete a doctor category - Admin only
 router.delete(
     "/:id",
-    authenticate([Role.ADMIN]),
+    
     deleteDoctorCategory
 );
 
