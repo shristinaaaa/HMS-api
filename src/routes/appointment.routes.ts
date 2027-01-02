@@ -10,6 +10,7 @@ import {
     updateAppointment,
     updateAppointmentStatus,
     deleteAppointment,
+    getMyAppointments,
 } from "../controllers/appointment.controller";
 
 import { authenticate } from "../middlewares/auth.middleware";
@@ -73,6 +74,12 @@ router.delete(
     "/:id",
     authenticate([Role.ADMIN,Role.RECEPTIONIST,Role.DOCTOR]),
     deleteAppointment
+);
+
+router.get(
+    "/my-appointments",
+    authenticate([Role.PATIENT]),
+    getMyAppointments
 );
 
 export default router;

@@ -36,6 +36,10 @@ export const authenticate =(roles?:Role[])=>{
             next();
 
         }catch(error){
+            if(error instanceof Error && error.name === "TokenExpiredError"){
+                next(new AppError("Session expired.Please login again",401));
+                return;
+            }
             next(error);
         }
     };

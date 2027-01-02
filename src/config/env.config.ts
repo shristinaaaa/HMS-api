@@ -11,9 +11,8 @@ const ENV_CONFIG={
 
 
     //*cookie
-    COOKIE_EXPIRES_IN:Number(process.env.COOKIE_EXPIRES_IN),
-   
-    //*nodemailer
+    COOKIE_EXPIRES_IN:process.env.COOKIE_EXPIRES_IN ?? '7d',
+
 
     //*cloudinary
     CLOUDINARY_CLOUD_NAME:process.env.CLOUDINARY_CLOUD_NAME!!,

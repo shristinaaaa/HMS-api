@@ -405,7 +405,7 @@ export const login = catchasync(
 
             expires: new Date(
                 Date.now() +
-                ENV_CONFIG.COOKIE_EXPIRES_IN * 24 * 60 * 60 * 1000
+                Number(ENV_CONFIG.COOKIE_EXPIRES_IN.replace("d", "")) * 24 * 60 * 60 * 1000
             ),
 
             sameSite:
@@ -653,6 +653,34 @@ export const resetPassword = catchasync(
         otpRecord.isUsed = true;
         await otpRecord.save();
 
+        //*SEND PASSWORD RESET CONFIRMATION EMAIL
+        try{
+            await sendEmail({
+                to:user.email,
+                subject:"Password Reset Status | Medicare HMS ",
+                html:`<h2>Password Reset Successful</h2>
+
+                    <p>Hello ${user.full_name},</p>
+
+                    <p>Your MediCare HMS account password has been
+                    successfully reset.</p>
+
+                    <p>If you made this change, no further action
+                    is required.</p>
+
+                    <p>If you did not reset your password, please
+                    contact our support team immediately.</p>
+
+                    <br/>
+
+                    <p>Regards,</p>
+                    <p><strong>MediCare HMS Team</strong></p>`
+            });
+        }catch(error){
+            console.error("Password reset confirmation email failed",error);
+        }
+
+
         sendResponse(res, {
             message: "Password reset successfully. Please login again",
             data: null,
@@ -834,6 +862,46 @@ export const verifyEmailChange = catchasync(
 
         otpRecord.isUsed = true;
         await otpRecord.save();
+
+        try {
+        await sendEmail({
+        to: user.email,
+        subject: "Email Address Changed Successfully | MediCare HMS",
+        html: `
+            <h2>Email Address Changed Successfully</h2>
+
+            <p>Hello ${user.full_name},</p>
+
+            <p>
+                Your MediCare HMS account email address has been
+                successfully changed.
+            </p>
+
+            <p>
+                Your new registered email address is:
+                <strong>${user.email}</strong>
+            </p>
+
+            <p>
+                You can now use this email address to log in to
+                your MediCare HMS account.
+            </p>
+
+            <p>
+                If you did not make this change, please contact
+                our support team immediately.
+            </p>
+
+            <br/>
+
+            <p>Regards,</p>
+            <p><strong>MediCare HMS Team</strong></p>
+        `
+    });
+
+    } catch (error) {
+    console.error("Email change confirmation failed:", error);
+   }
 
         sendResponse(res, {
             message: "Email changed successfully",

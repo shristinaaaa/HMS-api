@@ -16,7 +16,10 @@ export const sendEmail=async({
 }:IMailOption)=>{
     try{
         const options:MailOptions={
-            from:ENV_CONFIG.SMTP_MAIL_FROM,
+            from:{
+                name:"Shristina Lamichhane",
+                address:ENV_CONFIG.SMTP_USER,
+            },
             to,
             subject,
             html,

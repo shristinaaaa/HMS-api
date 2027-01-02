@@ -402,3 +402,33 @@ export const deleteAppointment = catchasync(
         });
     }
 );
+
+//*GET MY APPOINTMENTS
+export const getMyAppointments=catchasync(
+    async(req:Request,res:Response,next:NextFunction)=>{
+        if(!req.user){
+            throw new AppError("PLease login first",401);
+        }
+        const patient=await Patient.findOne({
+            userID:req.user._id,
+        });
+        if(!patient){
+            throw new AppError("Patient not found",404);
+        }
+        const appointments= await Appointment.find({
+            patientID:patient._id,
+        }).populate({
+            path:"doctorID",
+            populate:{
+                path:"userID",
+                select:"full_name email phone",
+            },
+        }).sort({appointment_date:-1});
+        
+        sendResponse(res, {
+            message: "Your appointments fetched successfully!",
+            data: appointments,
+            statusCode: 200,
+        });
+    }
+);
